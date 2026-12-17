@@ -1,0 +1,7 @@
+{
+  "name": "gpuhub-claude",
+  "version": "1.0.0",
+  "description": "GPU Hub: opens Claude Code in a JupyterLab terminal",
+  "license": "UNLICENSED",
+  "jupyterlab": { "extension": true, "_build": { "load": "static/remoteEntry.js", "extension": "./extension" } }
+}

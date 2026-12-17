@@ -1,0 +1,15 @@
+# Never commit: runtime data and secrets (database, LLM key, Google Chat webhook, session secret), backups
+# (they hold copies of data/llm.json and of the database), user workspaces and Claude sessions.
+data/
+backups/
+runtime/
+workspaces/
+claude-sessions/
+__pycache__/
+*.pyc
+*.db
+*.db-*
+*.log
+*.bak*
+*.tmp
+.env

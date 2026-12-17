@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPU Hub</title>
+<link rel="icon" type="image/webp" sizes="32x32" href="static/brand/favicon-32.webp">
+<link rel="icon" type="image/webp" sizes="192x192" href="static/brand/favicon-192.webp">
+<link rel="apple-touch-icon" href="static/brand/favicon-192.webp">
+<link rel="preload" href="static/fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="static/app.css">
+<script>if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme;
+if (localStorage.side === "collapsed") document.documentElement.classList.add("side-collapsed");</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- ============ sign in ============ -->
+<div id="loginView" class="login hidden">
+  <aside class="login-brand">
+    <img class="su-logo" src="static/brand/searchunify-logo-white.svg" alt="SearchUnify" width="190" height="43">
+    <div class="login-title">
+      <h1>GPU Hub</h1>
+      <p>Jupyter notebooks, Ollama models and an OpenAI-compatible LLM API on the team’s shared GPU servers.</p>
+    </div>
+    <img class="su-mark" src="static/brand/searchunify-mark.svg" alt="" aria-hidden="true">
+  </aside>
+  <div class="login-pane">
+  <div class="login-box">
+    <form id="loginForm" class="stack" novalidate>
+      <h2>Sign in to GPU Hub</h2>
+      <label>Username <input id="lu" autocomplete="username" required></label>
+      <label>Password <input id="lp" type="password" autocomplete="current-password" required></label>
+      <p id="loginMsg" class="form-msg" role="alert"></p>
+      <button class="btn primary" type="submit">Sign in</button>
+      <p class="muted small">No account? <button type="button" class="link" id="toSignup">Request one</button>
+        <span class="login-alt"><button type="button" class="link" id="toForgot">Forgot your password?</button></span></p>
+    </form>
+
+    <form id="forgotForm" class="stack hidden" novalidate>
+      <h2>Reset your password</h2>
+      <div id="fStep1" class="stack">
+        <p class="muted small" style="margin:0">Enter your username to see your security question.</p>
+        <label>Username <input id="fu" autocomplete="username" required></label>
+      </div>
+      <div id="fStep2" class="stack hidden">
+        <p class="muted small" style="margin:0">For <b id="fWho"></b>. <button type="button" class="link" id="fChange">Not you?</button></p>
+        <label><span id="fQ"></span> <input id="fa" autocomplete="off" required></label>
+        <label>New password <input id="fp1" type="password" autocomplete="new-password" required minlength="8">
+          <span class="hint">At least 8 characters</span></label>
+        <label>New password again <input id="fp2" type="password" autocomplete="new-password" required></label>
+      </div>
+      <p id="forgotMsg" class="form-msg" role="alert"></p>
+      <button class="btn primary" type="submit" id="fGo">Continue</button>
+      <p class="muted small" id="fAdmin">Can't remember the answer? <button type="button" class="link" id="fAskAdmin">Ask an admin for a reset link</button></p>
+      <p class="muted small"><button type="button" class="link" data-back>Back to sign in</button></p>
+    </form>
+
+    <form id="resetForm" class="stack hidden" novalidate>
+      <h2>Set a new password</h2>
+      <p class="muted small" id="resetFor" style="margin:0"></p>
+      <label>New password <input id="rp1" type="password" autocomplete="new-password" required minlength="8">
+        <span class="hint">At least 8 characters</span></label>
+      <label>New password again <input id="rp2" type="password" autocomplete="new-password" required></label>
+      <p id="resetMsg" class="form-msg" role="alert"></p>
+      <button class="btn primary" type="submit" id="resetGo">Save new password</button>
+      <p class="muted small"><button type="button" class="link" data-back>Back to sign in</button></p>
+    </form>
+
+    <form id="signupForm" class="stack hidden" novalidate>
+      <h2>Request an account</h2>
+      <p class="muted small">An admin approves new accounts. You can sign in once they do.</p>
+      <label>Username <input id="su" autocomplete="username" required>
+        <span class="hint">3–40 characters: lowercase letters, digits, dot, dash or underscore</span></label>
+      <label>Password <input id="sp" type="password" autocomplete="new-password" required minlength="8">
+        <span class="hint">At least 8 characters</span></label>
+      <label>Security question <select id="sq" required><option value="">Choose a question…</option></select>
+        <span class="hint">You answer it to reset your password yourself if you forget it.</span></label>
+      <label>Answer <input id="sa" autocomplete="off" required>
+        <span class="hint">At least 3 characters. Not case-sensitive. Pick something only you know.</span></label>
+      <p id="signupMsg" class="form-msg" role="alert"></p>
+      <button class="btn primary" type="submit">Request account</button>
+      <p class="muted small"><button type="button" class="link" id="toLogin">Back to sign in</button></p>
+    </form>
+  </div>
+  </div>
+</div>
+
+<!-- ============ app ============ -->
+<aside id="hdr" class="side hidden">
+  <div class="side-head">
+    <button class="side-toggle" id="sideToggle" aria-label="Collapse the menu" aria-expanded="true" title="Collapse the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <a class="side-brand" href="#/" aria-label="GPU Hub home">
+      <img class="su-word su-on-light" src="static/brand/searchunify-logo-dark.svg" alt="SearchUnify" width="150" height="34">
+      <img class="su-word su-on-dark" src="static/brand/searchunify-logo-white.svg" alt="" width="150" height="34">
+      <img class="su-mark-sm" src="static/brand/searchunify-mark.svg" alt="" width="28" height="28">
+      <span class="product-chip">GPU Hub</span>
+    </a>
+  </div>
+  <nav aria-label="Sections" class="side-nav" id="sideNav"></nav>
+</aside>
+
+<div class="topbar hidden" id="topbar">
+  <nav class="crumbs-top" id="crumbs" aria-label="You are here"></nav>
+  <div class="hdr-right">
+    <span id="liveState" class="live"></span>
+    <button class="btn icon" id="themeBtn" aria-label="Switch to dark theme"><span aria-hidden="true">◐</span></button>
+    <div class="acct">
+      <button class="who" id="acctBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="acctMenu">
+        <span class="avatar" id="avatar" aria-hidden="true"></span><span id="whoami"></span>
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="acct-menu hidden" id="acctMenu" role="menu">
+        <button role="menuitem" id="pwBtn">Change password</button>
+        <button role="menuitem" id="sqBtn">Security question<span class="menu-dot hidden" id="sqDot" aria-label="not set yet"></span></button>
+        <button role="menuitem" id="logoutBtn">Sign out</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="staleBanner" class="banner critical hidden" role="status"></div>
+
+<main id="main" class="hidden" tabindex="-1">
+  <!-- OVERVIEW -->
+  <section data-view="overview" aria-labelledby="h-overview">
+    <div class="page-head">
+      <div><h1 id="h-overview">GPU usage</h1>
+        <p class="lede">Pick a server to see how much memory is free, who is using it, and how that changed over time.</p></div>
+      <div class="row" id="quickActions"></div>
+    </div>
+    <div id="health"></div>
+
+    <div class="fleet">
+      <p id="fleetNote" class="muted"></p>
+    </div>
+    <div class="srv-switch" id="srvSwitch" role="tablist" aria-label="Server"></div>
+    <div id="instruments" class="one-server" role="tabpanel" aria-labelledby="srvTabActive"></div>
+
+    <div class="row-between section-gap">
+      <h2 id="histH">History</h2>
+      <div class="seg" id="range" role="group" aria-label="Time range">
+        <button data-h="1" aria-pressed="true">1 hour</button><button data-h="24" aria-pressed="false">24 hours</button><button data-h="48" aria-pressed="false">2 days</button>
+      </div>
+    </div>
+    <p id="histNote" class="muted small"></p>
+    <div id="histCharts">
+    <figure class="chart-block" id="utilFig"><figcaption>GPU usage <span class="muted">(%)</span></figcaption><div class="chart" id="cUtil"></div><div class="legend" id="lgUtil"></div></figure>
+    <div id="holderCharts"></div>
+    <div class="multiples two" id="sysCharts">
+      <figure class="chart-block"><figcaption>CPU <span class="muted" id="cpuScale">(%)</span></figcaption><div class="chart" id="cCpu"></div><p class="small muted" id="cpuNote" style="margin:4px 0 0"></p></figure>
+      <figure class="chart-block"><figcaption><span id="ramH">RAM used</span> <span class="muted">(GB)</span></figcaption><div class="chart" id="cRam"></div><div class="legend" id="lgRam"></div></figure>
+    </div>
+    </div>
+  </section>
+
+  <!-- NOTEBOOKS -->
+  <section data-view="notebooks" class="hidden" aria-labelledby="h-nb">
+    <div class="page-head">
+      <div><h1 id="h-nb">Notebooks</h1>
+        <p class="lede">Start JupyterLab with a GPU and 32 GB of RAM for up to 3 days. Stopping pauses a session: resume it later and your notebooks, files and packages are where you left them.</p>
+        <p class="small muted" style="margin:6px 0 0">Claude Code is in JupyterLab’s launcher. Sign in with your own Claude account. The login works only in that session and is deleted with it.</p></div>
+      <label class="check hidden" id="nbAllWrap"><input type="checkbox" id="nbAll"> Show everyone’s sessions</label>
+    </div>
+    <h2 class="nb-h">Where to start</h2>
+    <div id="nbServers" class="nb-servers"></div>
+    <h2 class="nb-h section-gap" id="nbListH">Your sessions</h2>
+    <div id="nbActive"></div>
+    <h2 class="nb-h section-gap hidden" id="nbPausedH">Paused sessions</h2>
+    <p class="small muted hidden" id="nbPausedNote" style="margin:0 0 10px">Resume one to pick up where you left off: the same notebooks open, with your files and installed packages. Programs that were running have stopped.</p>
+    <div id="nbPaused"></div>
+    <details class="section-gap" id="nbPastWrap">
+      <summary>Recent sessions</summary>
+      <div id="nbPast"></div>
+    </details>
+  </section>
+
+  <!-- FILES -->
+  <section data-view="files" class="hidden" aria-labelledby="h-files">
+    <div class="page-head">
+      <div><h1 id="h-files">Files</h1>
+        <p class="lede">Your workspace on each server. Inside a notebook it’s the <code>/work</code> folder.</p></div>
+      <div class="row">
+        <label class="inline-label hidden" id="fsUserWrap">Whose files <select id="fsUser"></select></label>
+        <div class="seg" id="fsNode" role="group" aria-label="Server"></div>
+      </div>
+    </div>
+    <p class="muted" id="fsSummary"></p>
+    <div class="fs-bar">
+      <nav class="crumbs" id="fsCrumbs" aria-label="Folder"></nav>
+      <div class="row">
+        <label class="check small"><input type="checkbox" id="fsHidden"> Show hidden</label>
+        <button class="btn" id="fsZip">Download folder</button>
+        <button class="btn" id="fsMkdir">New folder</button>
+        <button class="btn primary" id="fsUpload">Upload files</button>
+        <input type="file" id="fsPick" multiple hidden>
+      </div>
+    </div>
+    <div id="fsUploads"></div>
+    <div id="fsDrop" class="fs-drop">
+      <table id="fsTbl" class="table files"></table>
+    </div>
+  </section>
+
+  <!-- MODELS -->
+  <section data-view="models" class="hidden" aria-labelledby="h-models">
+    <div class="page-head">
+      <div><h1 id="h-models">Ollama models</h1>
+        <p class="lede">Each server runs its own Ollama. Load a model on a server that has room, then call it at that server’s address.</p></div>
+      <button class="btn" id="addModelBtn" aria-expanded="false" aria-controls="addPanel">Add a model</button>
+    </div>
+    <table id="olServers" class="table servers-mini"></table>
+    <div id="olErr"></div>
+
+    <div id="addPanel" class="panel hidden">
+      <h2>Add a model from the Ollama library</h2>
+      <div id="dlDiskWarn"></div>
+      <div class="row"><span class="small">Download to</span><div class="seg" id="dlServer" role="group" aria-label="Server to download to"></div></div>
+      <form id="dlForm" class="inline-form">
+        <label class="grow"><span class="sr-only">Model name</span>
+          <input id="dlName" placeholder="Model name, for example llama3.2:3b" autocomplete="off" spellcheck="false"></label>
+        <button class="btn" id="dlCheck" type="submit">Check</button>
+      </form>
+      <p class="muted small">Find names at <a href="https://ollama.com/library" target="_blank" rel="noopener">ollama.com/library</a>. Without a tag, <code>:latest</code> is used.</p>
+      <div id="dlResult" aria-live="polite"></div>
+    </div>
+
+    <div id="dlList"></div>
+    <div id="myBookings"></div>
+    <div class="filters section-gap" id="mdlFilters">
+      <label class="grow"><span class="sr-only">Find a model</span><input id="mdlFind" type="search" placeholder="Find a model, for example qwen" autocomplete="off" spellcheck="false"></label>
+      <div class="seg" id="mdlNode" role="group" aria-label="Server"></div>
+    </div>
+    <div id="modelGroups"></div>
+
+    <details class="section-gap">
+      <summary>Booking history</summary>
+      <table id="olRecent" class="table"></table>
+    </details>
+  </section>
+
+  <!-- shown when an account has no permissions -->
+  <section data-view="none" class="hidden" aria-labelledby="h-none">
+    <h1 id="h-none">Your account has no access yet</h1>
+    <p class="lede" style="margin-top:8px">You're signed in, but no parts of GPU Hub are turned on for your account. Ask a GPU Hub admin to give you the permissions you need.</p>
+  </section>
+
+  <!-- LLM API -->
+  <section data-view="llm" class="hidden" aria-labelledby="h-llm">
+    <h1 id="h-llm">LLM API</h1>
+
+    <div data-llm="models" class="llm-page hidden">
+      <p class="lede">Models served through the LLM API. Call one by putting its name in <code>model</code>; your base_url and API key stay the same.</p>
+      <section class="lv lv-top hidden" id="useLive" aria-labelledby="useLiveH">
+        <div class="lv-head"><h2 id="useLiveH">Right now</h2><span class="small muted" id="useLiveNote">Updates every 3 seconds</span></div>
+        <div class="lv-cards" id="useLiveBody"></div>
+      </section>
+      <div class="models-head"><h2 id="llmModelsH">Models</h2><div id="llmLib" class="lib-bar hidden"></div></div>
+      <table id="llmModels" class="table llm-models" aria-labelledby="llmModelsH"></table>
+      <div id="llmLibProblems"></div>
+    </div>
+
+    <div data-llm="start" class="llm-page">
+      <p class="lede">An OpenAI-compatible endpoint. Keep your OpenAI or LangChain code, in Python or JavaScript, and change only the base URL and API key.</p>
+      <ol class="qs">
+        <li><h2>Create an API key</h2><div id="qsKey"></div></li>
+        <li><h2>Install the client you use</h2><div id="qsInstall"></div></li>
+        <li><h2>Try a request, then copy its code</h2>
+          <div class="pg" id="pg">
+            <form class="pg-req" id="pgForm" autocomplete="off">
+              <div class="pg-row"><span class="pg-lbl" id="pgModelLbl">Model</span><div id="pgModel"></div></div>
+              <div class="pg-row" id="pgThinkRow"><span class="pg-lbl" id="pgThinkLbl">Thinking</span><div id="pgThink"></div></div>
+              <label class="pg-field"><span>System prompt <span class="muted">optional</span></span>
+                <textarea id="pgSystem" rows="2" placeholder="For example: Answer in one short paragraph."></textarea></label>
+              <label class="pg-field"><span>Message</span><textarea id="pgMsg" rows="4">Explain what a GPU is in two sentences.</textarea></label>
+              <div class="pg-opts">
+                <label class="pg-num">Max tokens <input type="number" id="pgMax" min="1" max="65536" step="1" value="2048"></label>
+                <label class="check"><input type="checkbox" id="pgStream" checked> Stream the answer</label>
+              </div>
+              <label class="pg-field"><span>API key <span class="muted">kept in this browser tab only</span></span>
+                <input type="password" id="pgKey" spellcheck="false" placeholder="Paste a key that starts with ghk_"></label>
+              <div class="pg-actions">
+                <button class="btn primary" id="pgSend" type="submit">Send</button>
+                <button class="btn hidden" id="pgStop" type="button">Stop</button>
+                <span class="small muted">Ctrl+Enter sends</span>
+              </div>
+            </form>
+            <section class="pg-out" id="pgOut" aria-live="polite" aria-label="Answer">
+              <p class="pg-empty muted" id="pgEmpty">Send the request to see the answer here, written as the model produces it.</p>
+              <details class="pg-thinking hidden" id="pgThinking"><summary>Thinking</summary><div id="pgThinkText"></div></details>
+              <div class="pg-answer" id="pgAnswer"></div>
+              <dl class="pg-stats hidden" id="pgStats"></dl>
+            </section>
+            <div class="pg-code">
+              <div class="pg-codebar" id="pgCodeBar"></div>
+              <pre class="snippet" id="pgCode"></pre>
+              <p class="small muted" id="pgCodeNote"></p>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <div data-llm="keys" class="llm-page hidden">
+      <div class="row-between">
+        <p class="lede">Your keys let programs call the LLM API as you. Usage is counted per key. Keep keys out of notebooks and code you share.</p>
+        <button class="btn primary" id="newKeyBtn">Create API key</button>
+      </div>
+      <div class="key-bar hidden" id="keyBar">
+        <div class="seg" id="keyScope" role="group" aria-label="Whose keys">
+          <button type="button" data-ks="all" aria-pressed="true">Everyone</button><button type="button" data-ks="mine" aria-pressed="false">Mine</button>
+        </div>
+        <input type="search" id="keyQ" class="key-q" placeholder="Search name, owner or key" aria-label="Search keys by name, owner or key">
+        <span class="small muted" id="keyDefaults"></span>
+      </div>
+      <div class="key-chips hidden" id="keyChips" role="group" aria-label="Show keys"></div>
+      <table id="keyTbl" class="table keys"></table>
+      <p class="small muted" id="keyTtlNote"></p>
+    </div>
+
+    <div data-llm="usage" class="llm-page hidden">
+      <div class="use-bar">
+        <h2 id="useScope">Your usage</h2>
+        <div class="seg" id="useRange" role="group" aria-label="Time range">
+          <button type="button" data-h="24" aria-pressed="true">24 hours</button><button type="button" data-h="168" aria-pressed="false">7 days</button><button type="button" data-h="720" aria-pressed="false">30 days</button><button type="button" data-h="0" aria-pressed="false">All time</button>
+        </div>
+      </div>
+      <div class="tabs-inline" role="tablist" aria-label="Usage views">
+        <button type="button" role="tab" id="useTabO" data-utab="overview" aria-selected="true" aria-controls="usePaneO">Overview</button>
+        <button type="button" role="tab" id="useTabR" data-utab="requests" aria-selected="false" aria-controls="usePaneR" tabindex="-1">Requests</button>
+      </div>
+      <div id="usePaneO" role="tabpanel" aria-labelledby="useTabO" class="use-pane">
+        <dl class="tiles use-tiles" id="useTiles"></dl>
+        <div class="use-split">
+          <figure class="chart-block use-chart">
+            <div class="use-chart-head">
+              <figcaption id="useChartH">Requests</figcaption>
+              <div class="seg small" id="useMetric" role="group" aria-label="What the chart shows">
+                <button type="button" data-m="requests" aria-pressed="true">Requests</button><button type="button" data-m="input" aria-pressed="false">Input tokens</button><button type="button" data-m="output" aria-pressed="false">Output tokens</button>
+              </div>
+            </div>
+            <div class="chart" id="useChart"></div>
+            <div class="legend" id="useLegend"></div>
+          </figure>
+          <div class="use-top">
+            <h3 id="useTblH">Top keys</h3>
+            <table id="useTbl" class="table use-tbl"></table>
+            <div class="use-more" id="useMore"></div>
+          </div>
+        </div>
+      </div>
+      <div id="usePaneR" role="tabpanel" aria-labelledby="useTabR" class="use-pane hidden">
+        <div class="use-rfilter" id="useRFilter"></div>
+        <table id="useRecent" class="table use-recent"></table>
+        <div class="pager" id="usePager"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROCESSES -->
+  <section data-view="processes" class="hidden" aria-labelledby="h-procs">
+    <div class="page-head">
+      <div><h1 id="h-procs">Processes</h1>
+        <p class="lede" id="procLede">Every program using a GPU right now: who runs it, how much memory it holds and whether it is doing any work.</p></div>
+      <div class="seg" id="procNode" role="group" aria-label="Server"></div>
+    </div>
+    <p class="muted" id="procSummary"></p>
+    <table id="procTbl" class="table procs"></table>
+    <details class="section-gap">
+      <summary>Process history (last 30 days)</summary>
+      <table id="procHist" class="table"></table>
+    </details>
+  </section>
+
+  <!-- ADMIN -->
+  <section data-view="admin" class="hidden" aria-labelledby="h-admin">
+    <div class="page-head"><div><h1 id="h-admin">Users and access</h1><p class="lede" id="adminLede"></p></div></div>
+    <div data-admin="users" class="admin-page">
+      <div id="resetBlock"></div>
+      <div id="pendingBlock"></div>
+      <h2 class="section-gap">Accounts</h2>
+      <table id="userTbl" class="table"></table>
+    </div>
+    <div data-admin="servers" class="admin-page hidden">
+      <div id="serversBlock"></div>
+      <div id="checklist"></div>
+      <div id="wsBlock"></div>
+    </div>
+    <div data-admin="log" class="admin-page hidden">
+        <form id="auditFilters" class="inline-form wrap" onsubmit="return false">
+          <label>Who <select id="afUser"><option value="">Everyone</option></select></label>
+          <label>What <select id="afType">
+            <option value="">Everything</option><option value="models">Model bookings</option><option value="downloads">Downloads</option>
+            <option value="notebooks">Jupyter sessions</option><option value="llm">LLM API</option><option value="processes">Stopped processes</option><option value="accounts">Accounts</option></select></label>
+          <label class="grow">Search <input id="afText" placeholder="Model, process or reason"></label>
+          <label class="check"><input type="checkbox" id="afLogins"> Show sign-ins</label>
+        </form>
+        <table id="auditTbl" class="table audit"></table>
+        <div class="pager" id="auditPager"></div>
+    </div>
+    <div data-admin="alerts" class="admin-page hidden">
+      <div id="notifyBlock"></div>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal-bg hidden"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" id="modalBody"></div></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="static/app.js"></script>
+</body>
+</html>

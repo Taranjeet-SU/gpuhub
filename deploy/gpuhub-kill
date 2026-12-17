@@ -1,0 +1,97 @@
+#!/usr/bin/python3 -I
+"""Stop ONE GPU process on behalf of GPU Hub (runs as root via a narrow sudoers rule).
+
+Usage: gpuhub-kill <pid> <starttime_ticks> [--force]
+
+Safety rules - the process must:
+  * currently be listed by nvidia-smi as a GPU compute process,
+  * still have the same start time the portal saw (guards against PID reuse),
+  * not be owned by root (root/container processes are stopped via `docker stop` instead),
+  * not run inside a Docker container,
+  * not be a protected system process.
+SIGTERM first, SIGKILL after a grace period (or immediately with --force).
+"""
+import os
+import signal
+import subprocess
+import sys
+import syslog
+import time
+
+GRACE = 15
+PROTECTED = {"Xorg", "Xwayland", "gnome-shell", "nvidia-persistenced", "systemd", "sshd",
+             "dockerd", "containerd", "containerd-shim", "init"}
+
+
+def die(msg, code=2):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def proc_stat(pid):
+    """Return (comm, state, starttime) or None if the process is gone."""
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            s = f.read()
+    except OSError:
+        return None
+    rest = s[s.rindex(")") + 2:].split()     # fields 3.. ; starttime is field 22
+    return s[s.index("(") + 1:s.rindex(")")], rest[0], rest[19]
+
+
+def alive(pid, start):
+    st = proc_stat(pid)
+    return st is not None and st[2] == start and st[1] != "Z"
+
+
+def main():
+    args = sys.argv[1:]
+    force = "--force" in args
+    args = [a for a in args if a != "--force"]
+    if len(args) != 2 or not all(a.isdigit() for a in args):
+        die(__doc__)
+    pid, start = int(args[0]), args[1]
+    if pid <= 1:
+        die("refusing: invalid pid")
+
+    out = subprocess.run(["nvidia-smi", "--query-compute-apps=pid", "--format=csv,noheader"],
+                         capture_output=True, text=True, timeout=30)
+    if str(pid) not in out.stdout.split():
+        die(f"refusing: {pid} is not a GPU compute process")
+
+    st = proc_stat(pid)
+    if st is None:
+        die(f"{pid} already exited", 0)
+    comm, _, real_start = st
+    if real_start != start:
+        die(f"refusing: pid {pid} start time changed (PID was reused)")
+    if comm in PROTECTED:
+        die(f"refusing: {comm} is a protected system process")
+    if os.stat(f"/proc/{pid}").st_uid == 0:
+        die("refusing: root-owned process - stop its container or service instead")
+    with open(f"/proc/{pid}/cgroup") as f:
+        if "docker" in f.read():
+            die("refusing: process runs in a Docker container - stop the container instead")
+
+    caller = os.environ.get("SUDO_USER", "?")
+    syslog.syslog(syslog.LOG_WARNING, f"gpuhub-kill: {caller} stopping pid {pid} ({comm}) force={force}")
+
+    os.kill(pid, signal.SIGKILL if force else signal.SIGTERM)
+    deadline = time.time() + (5 if force else GRACE)
+    while time.time() < deadline:
+        if not alive(pid, start):
+            print(f"stopped {pid} ({comm})")
+            return
+        time.sleep(0.5)
+    if not force:
+        os.kill(pid, signal.SIGKILL)
+        for _ in range(10):
+            if not alive(pid, start):
+                print(f"killed {pid} ({comm}) after {GRACE}s grace period")
+                return
+            time.sleep(0.5)
+    die(f"{pid} did not exit", 1)
+
+
+if __name__ == "__main__":
+    main()
